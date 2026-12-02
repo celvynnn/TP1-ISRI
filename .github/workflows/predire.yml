@@ -40,4 +40,4 @@ jobs:
           echo "lint=${{ needs.lint.result }}"
           echo "tests=${{ needs.tests.result }}"
           echo "build=${{ needs.build.result }}"
-```[cite: 4]
+
