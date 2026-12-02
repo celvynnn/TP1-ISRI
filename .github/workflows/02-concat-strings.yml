@@ -1,0 +1,30 @@
+name: 2 - Formulaire et Concaténation
+
+on:
+  workflow_dispatch:
+    inputs:
+      string1:
+        description: 'Première chaîne de caractères'
+        required: true
+        type: string
+        default: 'Bonjour'
+      string2:
+        description: 'Deuxième chaîne de caractères'
+        required: true
+        type: string
+        default: 'le monde'
+
+jobs:
+  concatenate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Concaténer les deux chaînes
+        env:
+          STR1: ${{ inputs.string1 }}
+          STR2: ${{ inputs.string2 }}
+        run: |
+          RESULTAT="${STR1} ${STR2}"
+          echo "Chaîne 1 : $STR1"
+          echo "Chaîne 2 : $STR2"
+          echo "Résultat concaténé : $RESULTAT"

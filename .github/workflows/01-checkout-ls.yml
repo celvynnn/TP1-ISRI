@@ -1,0 +1,17 @@
+name: 1 - Checkout et LS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  checkout-and-list:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Récupérer le dépôt (Checkout)
+        uses: actions/checkout@v4
+
+      - name: Lister les fichiers du projet
+        run: ls -la
