@@ -18,9 +18,6 @@ on:
   schedule:
     - cron: '0 6 * * 1'
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   dependances:
@@ -152,15 +149,3 @@ jobs:
     timeout-minutes: 10
     steps:
       - run: echo "Alerte !"
-
-  bilan:
-    needs: [lint, tests-unitaires, tests-integration, build]
-    if: always() && !cancelled()
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - run: |
-          echo "lint=${{ needs.lint.result }}"
-          echo "tests-unitaires=${{ needs.tests-unitaires.result }}"
-          echo "tests-integration=${{ needs.tests-integration.result }}"
-          echo "build=${{ needs.build.result }}"
