@@ -1,0 +1,166 @@
+name: CI BDD Tests Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      casser:
+        type: choice
+        options:
+          - rien
+          - lint
+          - tests
+        default: rien
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  pull_request:
+    types: [opened, synchronize]
+  schedule:
+    - cron: '0 6 * * 1'
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependances:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache dépendances
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            node_modules
+          key: ${{ runner.os }}-deps-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-deps-
+      - name: Installer les dépendances
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            echo "Pas de package-lock.json, installation simulée"
+          fi
+
+  lint:
+    needs: dependances
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache dépendances
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            node_modules
+          key: ${{ runner.os }}-deps-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-deps-
+      - run: echo "lint" && [ "${{ inputs.casser }}" != "lint" ]
+
+  tests-unitaires:
+    needs: dependances
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache dépendances
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            node_modules
+          key: ${{ runner.os }}-deps-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-deps-
+      - name: Tests unitaires
+        run: echo "tests unitaires" && [ "${{ inputs.casser }}" != "tests" ]
+      - name: Rapport
+        if: always()
+        run: echo "rapport des tests unitaires"
+      - name: Publier
+        run: echo "publication rapport"
+
+  tests-integration:
+    needs: [dependances, tests-unitaires]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_NAME: app_test
+      DB_USER: app_user
+      DB_PASSWORD: app_password
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: app_test
+          POSTGRES_USER: app_user
+          POSTGRES_PASSWORD: app_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache dépendances
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            node_modules
+          key: ${{ runner.os }}-deps-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-deps-
+      - name: Tests d'intégration avec BDD
+        run: |
+          echo "Connexion BDD sur $DB_HOST:$DB_PORT/$DB_NAME"
+          echo "tests d'intégration"
+
+  build:
+    needs: [lint, tests-unitaires, tests-integration]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache dépendances
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            node_modules
+          key: ${{ runner.os }}-deps-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-cache-
+      - name: Build
+        run: echo "build"
+
+  alerte:
+    needs: build
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: echo "Alerte !"
+
+  bilan:
+    needs: [lint, tests-unitaires, tests-integration, build]
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          echo "lint=${{ needs.lint.result }}"
+          echo "tests-unitaires=${{ needs.tests-unitaires.result }}"
+          echo "tests-integration=${{ needs.tests-integration.result }}"
+          echo "build=${{ needs.build.result }}"
